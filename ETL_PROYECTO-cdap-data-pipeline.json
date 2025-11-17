@@ -1,0 +1,647 @@
+{
+    "artifact": {
+        "name": "cdap-data-pipeline",
+        "version": "6.11.1",
+        "scope": "SYSTEM"
+    },
+    "description": "",
+    "name": "ETL_PROYECTO",
+    "change": {
+        "description": ""
+    },
+    "parentVersion": "",
+    "config": {
+        "resources": {
+            "memoryMB": 2048,
+            "virtualCores": 1
+        },
+        "driverResources": {
+            "memoryMB": 2048,
+            "virtualCores": 1
+        },
+        "connections": [
+            {
+                "from": "GCS_CO",
+                "to": "CO_Data"
+            },
+            {
+                "from": "CO_Data",
+                "to": "Joiner_Contaminantes"
+            },
+            {
+                "from": "Joiner_Contaminantes",
+                "to": "Agrupacion_Estacion"
+            },
+            {
+                "from": "Agrupacion_Estacion",
+                "to": "Estacion"
+            },
+            {
+                "from": "Estacion",
+                "to": "Dim_Estacion"
+            },
+            {
+                "from": "Joiner_Contaminantes",
+                "to": "Agrupacion_Fecha"
+            },
+            {
+                "from": "Joiner_Contaminantes",
+                "to": "Agrupacion_Anio"
+            },
+            {
+                "from": "GCS_NO2",
+                "to": "NO2_Data"
+            },
+            {
+                "from": "GCS_O3",
+                "to": "O3_Data"
+            },
+            {
+                "from": "GCS_SO2",
+                "to": "SO2_Data"
+            },
+            {
+                "from": "GCS_Mortalidad",
+                "to": "Mortalidad_Data"
+            },
+            {
+                "from": "NO2_Data",
+                "to": "Joiner_Contaminantes"
+            },
+            {
+                "from": "O3_Data",
+                "to": "Joiner_Contaminantes"
+            },
+            {
+                "from": "SO2_Data",
+                "to": "Joiner_Contaminantes"
+            },
+            {
+                "from": "Mortalidad_Data",
+                "to": "Agrupacion_Muertes"
+            }
+        ],
+        "postActions": [],
+        "properties": {},
+        "processTimingEnabled": true,
+        "stageLoggingEnabled": true,
+        "stages": [
+            {
+                "name": "GCS_CO",
+                "plugin": {
+                    "name": "GCSFile",
+                    "type": "batchsource",
+                    "label": "GCS_CO",
+                    "artifact": {
+                        "name": "google-cloud",
+                        "version": "0.24.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "path": "gs://bucket-proyecto-grupo36/SISAIRE-CO-2019-2025.csv",
+                        "fileEncoding": "UTF-8",
+                        "useConnection": "true",
+                        "format": "csv",
+                        "enableQuotedValues": "true",
+                        "connection": "${conn(Cloud Storage Default)}",
+                        "skipHeader": "true",
+                        "referenceName": "bucket-proyecto-grupo36.SISAIRE-CO-2019-2025.csv",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"CO\",\"type\":\"string\"}]}",
+                        "sampleSize": "1000",
+                        "filenameOnly": "false",
+                        "recursive": "false",
+                        "ignoreNonExistingFolders": "false",
+                        "encrypted": "false"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"CO\",\"type\":\"string\"}]}",
+                "id": "GCS_CO"
+            },
+            {
+                "name": "CO_Data",
+                "plugin": {
+                    "name": "Wrangler",
+                    "type": "transform",
+                    "label": "CO_Data",
+                    "artifact": {
+                        "name": "wrangler-transform",
+                        "version": "4.11.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "directives": "drop :Fecha_final\ncopy :Fecha_inicial :Fecha true\nsplit-to-columns :Fecha -\nsplit-to-columns :Fecha_3 \\s+\nsplit-to-columns :Fecha_3_2 :\ndrop :Fecha_3_2,:Fecha_3_2_2,:Fecha_3\nrename Fecha_1 Anio\nrename Fecha_2 Mes\nrename Fecha_3_1 Dia\nrename Fecha_3_2_1 Hora\nfind-and-replace :Fecha s/-//g\nsplit-to-columns :Fecha :\ndrop :Fecha,:Fecha_2\nrename Fecha_1 FechaKey\ndrop :Fecha_inicial\nset-type :Anio integer \nset-type :Mes integer \nset-type :Dia integer \nrename _Estacion Estacion\nfind-and-replace :FechaKey s/ //g\nset-type :CO float \nset-type :FechaKey long \nset-type :Hora integer ",
+                        "field": "*",
+                        "precondition": "false",
+                        "workspaceId": "0039bdb9-f787-4b8b-8c4d-ab81a0b632c1",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]}]}",
+                        "expressionLanguage": "jexl",
+                        "on-error": "fail-pipeline"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]}]}",
+                "inputSchema": [
+                    {
+                        "name": "GCS_CO",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"CO\",\"type\":\"string\"}]}"
+                    }
+                ],
+                "id": "CO_Data"
+            },
+            {
+                "name": "Joiner_Contaminantes",
+                "plugin": {
+                    "name": "Joiner",
+                    "type": "batchjoiner",
+                    "label": "Joiner_Contaminantes",
+                    "artifact": {
+                        "name": "core-plugins",
+                        "version": "2.13.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "selectedFields": "CO_Data.Estacion as Estacion,CO_Data.CO as CO,CO_Data.Anio as Anio,CO_Data.Mes as Mes,CO_Data.Dia as Dia,CO_Data.Hora as Hora,CO_Data.FechaKey as FechaKey,NO2_Data.NO2 as NO2,O3_Data.O3 as O3,SO2_Data.SO2 as SO2",
+                        "conditionType": "basic",
+                        "joinKeys": "CO_Data.Estacion = NO2_Data.Estacion = O3_Data.Estacion = SO2_Data.Estacion & CO_Data.Anio = NO2_Data.Anio = O3_Data.Anio = SO2_Data.Anio & CO_Data.Mes = NO2_Data.Mes = O3_Data.Mes = SO2_Data.Mes & CO_Data.Dia = NO2_Data.Dia = O3_Data.Dia = SO2_Data.Dia & CO_Data.FechaKey = NO2_Data.FechaKey = O3_Data.Fechakey = SO2_Data.FechaKey",
+                        "joinNullKeys": "true",
+                        "distributionEnabled": "false",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typeoutput\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typeoutput\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "CO_Data",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]}]}"
+                    },
+                    {
+                        "name": "NO2_Data",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]}]}"
+                    },
+                    {
+                        "name": "O3_Data",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"Fechakey\",\"type\":[\"long\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]}]}"
+                    },
+                    {
+                        "name": "SO2_Data",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]}]}"
+                    }
+                ],
+                "id": "Joiner_Contaminantes"
+            },
+            {
+                "name": "Agrupacion_Estacion",
+                "plugin": {
+                    "name": "GroupByAggregate",
+                    "type": "batchaggregator",
+                    "label": "Agrupacion_Estacion",
+                    "artifact": {
+                        "name": "core-plugins",
+                        "version": "2.13.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "groupByFields": "Estacion",
+                        "aggregates": "dummy:Count(CO)"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"name\":\"etlSchemaBody\",\"type\":\"record\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"dummy\",\"type\":\"long\"}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "Joiner_Contaminantes",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typeoutput\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                ],
+                "id": "Agrupacion_Estacion"
+            },
+            {
+                "name": "Estacion",
+                "plugin": {
+                    "name": "Wrangler",
+                    "type": "transform",
+                    "label": "Estacion",
+                    "artifact": {
+                        "name": "wrangler-transform",
+                        "version": "4.11.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "field": "*",
+                        "expressionLanguage": "jexl",
+                        "precondition": "false",
+                        "directives": "drop :dummy",
+                        "on-error": "fail-pipeline",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]}]}"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "Agrupacion_Estacion",
+                        "schema": "{\"name\":\"etlSchemaBody\",\"type\":\"record\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"dummy\",\"type\":\"long\"}]}"
+                    }
+                ],
+                "id": "Estacion"
+            },
+            {
+                "name": "Dim_Estacion",
+                "plugin": {
+                    "name": "BigQueryTable",
+                    "type": "batchsink",
+                    "label": "Dim_Estacion",
+                    "artifact": {
+                        "name": "google-cloud",
+                        "version": "0.24.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "useConnection": "true",
+                        "connection": "${conn(BigQuery Default)}",
+                        "dataset": "datos_proyecto_grupo36",
+                        "table": "Dim_Estacion",
+                        "operation": "insert",
+                        "truncateTable": "false",
+                        "allowSchemaRelaxation": "false",
+                        "readTimeout": "120",
+                        "location": "US",
+                        "createPartitionedTable": "false",
+                        "partitioningType": "TIME",
+                        "timePartitioningType": "DAY",
+                        "partitionFilterRequired": "false",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]}]}"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "Estacion",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]}]}"
+                    }
+                ],
+                "id": "Dim_Estacion"
+            },
+            {
+                "name": "Agrupacion_Fecha",
+                "plugin": {
+                    "name": "GroupByAggregate",
+                    "type": "batchaggregator",
+                    "label": "Agrupacion_Fecha",
+                    "artifact": {
+                        "name": "core-plugins",
+                        "version": "2.13.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "groupByFields": "FechaKey,Anio,Mes,Dia,Hora",
+                        "aggregates": "dummy:Max(CO)"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typetypeoutput.agg\",\"fields\":[{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"dummy\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "Joiner_Contaminantes",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typeoutput\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                ],
+                "id": "Agrupacion_Fecha"
+            },
+            {
+                "name": "Agrupacion_Anio",
+                "plugin": {
+                    "name": "GroupByAggregate",
+                    "type": "batchaggregator",
+                    "label": "Agrupacion_Anio",
+                    "artifact": {
+                        "name": "core-plugins",
+                        "version": "2.13.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "groupByFields": "Anio",
+                        "aggregates": "dummy:Min(CO)"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typetypeoutput.agg\",\"fields\":[{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"dummy\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "Joiner_Contaminantes",
+                        "schema": "{\"type\":\"record\",\"name\":\"join.typeoutput\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"CO\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]}]}"
+                    }
+                ],
+                "id": "Agrupacion_Anio"
+            },
+            {
+                "name": "GCS_NO2",
+                "plugin": {
+                    "name": "GCSFile",
+                    "type": "batchsource",
+                    "label": "GCS_NO2",
+                    "artifact": {
+                        "name": "google-cloud",
+                        "version": "0.24.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "useConnection": "true",
+                        "referenceName": "bucket-proyecto-grupo36.SISAIRE-NO2-2019-2025.csv",
+                        "path": "gs://bucket-proyecto-grupo36/SISAIRE-NO2-2019-2025.csv",
+                        "format": "csv",
+                        "sampleSize": "1000",
+                        "enableQuotedValues": "true",
+                        "skipHeader": "true",
+                        "filenameOnly": "false",
+                        "recursive": "false",
+                        "ignoreNonExistingFolders": "false",
+                        "encrypted": "false",
+                        "fileEncoding": "UTF-8",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"NO2\",\"type\":\"string\"}]}",
+                        "connection": "${conn(Cloud Storage Default)}"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"NO2\",\"type\":\"string\"}]}",
+                "id": "GCS_NO2"
+            },
+            {
+                "name": "NO2_Data",
+                "plugin": {
+                    "name": "Wrangler",
+                    "type": "transform",
+                    "label": "NO2_Data",
+                    "artifact": {
+                        "name": "wrangler-transform",
+                        "version": "4.11.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "field": "*",
+                        "expressionLanguage": "jexl",
+                        "precondition": "false",
+                        "directives": "rename _Estacion Estacion\ndrop :Fecha_final\ncopy :Fecha_inicial :FechaKey true\nsplit-to-columns :FechaKey -\ndrop :Fecha_inicial\nfind-and-replace :FechaKey_3 s/:00//g\nsplit-to-columns :FechaKey_3 \\s+\ndrop :FechaKey_3\nrename FechaKey_1 Anio\nrename FechaKey_2 Mes\nrename FechaKey_3_1 Dia\nrename FechaKey_3_2 Hora\nfind-and-replace :FechaKey s/:00//g\nfind-and-replace :FechaKey s/-//g\nfind-and-replace :FechaKey s/ //g\nset-type :NO2 float \nset-type :FechaKey long \nset-type :Anio integer \nset-type :Mes integer \nset-type :Dia integer \nset-type :Hora integer ",
+                        "on-error": "fail-pipeline",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]}]}",
+                        "workspaceId": "2e0beccc-087c-4abe-8485-86d558ae005e"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"NO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]}]}",
+                "inputSchema": [
+                    {
+                        "name": "GCS_NO2",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"NO2\",\"type\":\"string\"}]}"
+                    }
+                ],
+                "id": "NO2_Data"
+            },
+            {
+                "name": "GCS_O3",
+                "plugin": {
+                    "name": "GCSFile",
+                    "type": "batchsource",
+                    "label": "GCS_O3",
+                    "artifact": {
+                        "name": "google-cloud",
+                        "version": "0.24.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "useConnection": "true",
+                        "connection": "${conn(Cloud Storage Default)}",
+                        "referenceName": "bucket-proyecto-grupo36.SISAIRE-O3-2019-2025.csv",
+                        "path": "gs://bucket-proyecto-grupo36/SISAIRE-O3-2019-2025.csv",
+                        "format": "csv",
+                        "sampleSize": "1000",
+                        "filenameOnly": "false",
+                        "recursive": "false",
+                        "ignoreNonExistingFolders": "false",
+                        "encrypted": "false",
+                        "fileEncoding": "UTF-8",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"O3\",\"type\":\"string\"}]}",
+                        "enableQuotedValues": "true",
+                        "skipHeader": "true"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"O3\",\"type\":\"string\"}]}",
+                "id": "GCS_O3"
+            },
+            {
+                "name": "O3_Data",
+                "plugin": {
+                    "name": "Wrangler",
+                    "type": "transform",
+                    "label": "O3_Data",
+                    "artifact": {
+                        "name": "wrangler-transform",
+                        "version": "4.11.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "field": "*",
+                        "expressionLanguage": "jexl",
+                        "precondition": "false",
+                        "directives": "rename _Estacion Estacion\ndrop :Fecha_final\nrename Fecha_inicial Fechakey\nfind-and-replace :Fechakey s/:00//g\nsplit-to-columns :Fechakey \\s+\nfind-and-replace :Fechakey s/ //g\nfind-and-replace :Fechakey s/-//g\nsplit-to-columns :Fechakey_1 -\ndrop :Fechakey_1\nrename Fechakey_2 Hora\nrename Fechakey_1_1 Anio\nrename Fechakey_1_2 Mes\nrename Fechakey_1_3 Dia\nset-type :Fechakey long \nset-type :O3 float \nset-type :Hora integer \nset-type :Anio integer \nset-type :Mes integer \nset-type :Dia integer ",
+                        "on-error": "fail-pipeline",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"Fechakey\",\"type\":[\"long\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]}]}",
+                        "workspaceId": "f22ac340-89e2-4544-bcb3-b8ff8ad613dc"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"Fechakey\",\"type\":[\"long\",\"null\"]},{\"name\":\"O3\",\"type\":[\"float\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]}]}",
+                "inputSchema": [
+                    {
+                        "name": "GCS_O3",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Inicial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"O3\",\"type\":\"string\"}]}"
+                    }
+                ],
+                "id": "O3_Data"
+            },
+            {
+                "name": "GCS_SO2",
+                "plugin": {
+                    "name": "GCSFile",
+                    "type": "batchsource",
+                    "label": "GCS_SO2",
+                    "artifact": {
+                        "name": "google-cloud",
+                        "version": "0.24.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "useConnection": "true",
+                        "connection": "${conn(Cloud Storage Default)}",
+                        "referenceName": "bucket-proyecto-grupo36.SISAIRE-SO2-2019-2025.csv",
+                        "path": "gs://bucket-proyecto-grupo36/SISAIRE-SO2-2019-2025.csv",
+                        "format": "csv",
+                        "sampleSize": "1000",
+                        "enableQuotedValues": "true",
+                        "skipHeader": "true",
+                        "filenameOnly": "false",
+                        "recursive": "false",
+                        "ignoreNonExistingFolders": "false",
+                        "encrypted": "false",
+                        "fileEncoding": "UTF-8",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Incial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"SO2\",\"type\":\"string\"}]}"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Incial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"SO2\",\"type\":\"string\"}]}",
+                "id": "GCS_SO2"
+            },
+            {
+                "name": "SO2_Data",
+                "plugin": {
+                    "name": "Wrangler",
+                    "type": "transform",
+                    "label": "SO2_Data",
+                    "artifact": {
+                        "name": "wrangler-transform",
+                        "version": "4.11.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "field": "*",
+                        "expressionLanguage": "jexl",
+                        "precondition": "false",
+                        "directives": "rename _Estacion Estacion\ndrop :Fecha_final\nrename Fecha_inicial FechaKey\nfind-and-replace :FechaKey s/:00//g\nsplit-to-columns :FechaKey -\nfind-and-replace :FechaKey s/-//g\nfind-and-replace :FechaKey s/ //g\nset-type :FechaKey long \nset-type :SO2 float \nrename FechaKey_1 Anio\nset-type :Anio integer \nrename FechaKey_2 Mes\nset-type :Anio integer \nset-type :Mes integer \nsplit-to-columns :FechaKey_3 \\s+\ndrop :FechaKey_3\nrename FechaKey_3_1 Dia\nrename FechaKey_3_2 Hora\nset-type :Dia integer \nset-type :Hora integer ",
+                        "on-error": "fail-pipeline",
+                        "schema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]}]}",
+                        "workspaceId": "e5ea59dd-f34f-4a8b-94a0-afe7e3ad90e4"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"outputSchema\",\"fields\":[{\"name\":\"Estacion\",\"type\":[\"string\",\"null\"]},{\"name\":\"FechaKey\",\"type\":[\"long\",\"null\"]},{\"name\":\"SO2\",\"type\":[\"float\",\"null\"]},{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Mes\",\"type\":[\"int\",\"null\"]},{\"name\":\"Dia\",\"type\":[\"int\",\"null\"]},{\"name\":\"Hora\",\"type\":[\"int\",\"null\"]}]}",
+                "inputSchema": [
+                    {
+                        "name": "GCS_SO2",
+                        "schema": "{\"type\":\"record\",\"name\":\"etlSchemaBody\",\"fields\":[{\"name\":\"Estacion\",\"type\":\"string\"},{\"name\":\"Fecha_Incial\",\"type\":\"string\"},{\"name\":\"Fecha_Final\",\"type\":\"string\"},{\"name\":\"SO2\",\"type\":\"string\"}]}"
+                    }
+                ],
+                "id": "SO2_Data"
+            },
+            {
+                "name": "GCS_Mortalidad",
+                "plugin": {
+                    "name": "GCSFile",
+                    "type": "batchsource",
+                    "label": "GCS_Mortalidad",
+                    "artifact": {
+                        "name": "google-cloud",
+                        "version": "0.24.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "useConnection": "true",
+                        "connection": "${conn(Cloud Storage Default)}",
+                        "referenceName": "bucket-proyecto-grupo36.tasa-mortalidad-vihsida-localidad-2019-2025.csv",
+                        "path": "gs://bucket-proyecto-grupo36/tasa-mortalidad-vihsida-localidad-2019-2025.csv",
+                        "format": "delimited",
+                        "sampleSize": "1000",
+                        "enableQuotedValues": "true",
+                        "skipHeader": "true",
+                        "filenameOnly": "false",
+                        "recursive": "false",
+                        "ignoreNonExistingFolders": "false",
+                        "encrypted": "false",
+                        "fileEncoding": "UTF-8",
+                        "schema": "{\"type\":\"record\",\"name\":\"text\",\"fields\":[{\"name\":\"body_0\",\"type\":\"string\"}]}",
+                        "delimiter": ";"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"text\",\"fields\":[{\"name\":\"body_0\",\"type\":\"string\"}]}",
+                "id": "GCS_Mortalidad"
+            },
+            {
+                "name": "Mortalidad_Data",
+                "plugin": {
+                    "name": "Wrangler",
+                    "type": "transform",
+                    "label": "Mortalidad_Data",
+                    "artifact": {
+                        "name": "wrangler-transform",
+                        "version": "4.11.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "field": "*",
+                        "expressionLanguage": "jexl",
+                        "precondition": "false",
+                        "directives": "rename ANO Anio\ndrop :EDAD,:NACIONALIDAD,:REGIMEN_SEGURIDAD_SOCIAL,:MEC_PRO_T,:ENFOQUE_DIFERENCIAL\nrename CICLOVITAL Etapa\nrename SEXO Sexo\nrename LOCALIDAD Localidad\nsplit-to-columns :Localidad -\ndrop :Localidad\nrename Localidad_1 Codigo\nrename Localidad_2 Localidad\nfind-and-replace :Codigo s/ //g\nset-type :Codigo integer \nfind-and-replace :Localidad s/á/a/g\nfilter-rows-on condition-true Codigo > 20\nfind-and-replace :Codigo s/ //g\nfilter-rows-on regex-match Codigo ^0$\nfilter-rows-on regex-match Etapa ^Primera Infancia$\nfilter-rows-on regex-match Etapa ^Adolescencia$",
+                        "on-error": "fail-pipeline",
+                        "schema": "{\"type\":\"record\",\"name\":\"output\",\"fields\":[{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Etapa\",\"type\":[\"string\",\"null\"]},{\"name\":\"Sexo\",\"type\":[\"string\",\"null\"]},{\"name\":\"Codigo\",\"type\":[\"int\",\"null\"]},{\"name\":\"Localidad\",\"type\":[\"string\",\"null\"]}]}",
+                        "workspaceId": "70b021c7-b74d-484f-bd55-9d168879682a"
+                    }
+                },
+                "outputSchema": "{\"type\":\"record\",\"name\":\"output\",\"fields\":[{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Etapa\",\"type\":[\"string\",\"null\"]},{\"name\":\"Sexo\",\"type\":[\"string\",\"null\"]},{\"name\":\"Codigo\",\"type\":[\"int\",\"null\"]},{\"name\":\"Localidad\",\"type\":[\"string\",\"null\"]}]}",
+                "inputSchema": [
+                    {
+                        "name": "GCS_Mortalidad",
+                        "schema": "{\"type\":\"record\",\"name\":\"text\",\"fields\":[{\"name\":\"body_0\",\"type\":\"string\"}]}"
+                    }
+                ],
+                "id": "Mortalidad_Data"
+            },
+            {
+                "name": "Agrupacion_Muertes",
+                "plugin": {
+                    "name": "GroupByAggregate",
+                    "type": "batchaggregator",
+                    "label": "Agrupacion_Muertes",
+                    "artifact": {
+                        "name": "core-plugins",
+                        "version": "2.13.1",
+                        "scope": "SYSTEM"
+                    },
+                    "properties": {
+                        "groupByFields": "Anio,Etapa,Sexo,Codigo,Localidad",
+                        "aggregates": "Muertes:Count(Localidad)"
+                    }
+                },
+                "outputSchema": [
+                    {
+                        "name": "etlSchemaBody",
+                        "schema": "{\"type\":\"record\",\"name\":\"output.typeagg\",\"fields\":[{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Etapa\",\"type\":[\"string\",\"null\"]},{\"name\":\"Sexo\",\"type\":[\"string\",\"null\"]},{\"name\":\"Codigo\",\"type\":[\"int\",\"null\"]},{\"name\":\"Localidad\",\"type\":[\"string\",\"null\"]},{\"name\":\"Muertes\",\"type\":\"long\"}]}"
+                    }
+                ],
+                "inputSchema": [
+                    {
+                        "name": "Mortalidad_Data",
+                        "schema": "{\"type\":\"record\",\"name\":\"output\",\"fields\":[{\"name\":\"Anio\",\"type\":[\"int\",\"null\"]},{\"name\":\"Etapa\",\"type\":[\"string\",\"null\"]},{\"name\":\"Sexo\",\"type\":[\"string\",\"null\"]},{\"name\":\"Codigo\",\"type\":[\"int\",\"null\"]},{\"name\":\"Localidad\",\"type\":[\"string\",\"null\"]}]}"
+                    }
+                ],
+                "id": "Agrupacion_Muertes"
+            }
+        ],
+        "schedule": "0 1 */1 * *",
+        "engine": "spark",
+        "numOfRecordsPreview": 100,
+        "rangeRecordsPreview": {
+            "min": 1,
+            "max": "5000"
+        },
+        "maxConcurrentRuns": 1
+    }
+}
